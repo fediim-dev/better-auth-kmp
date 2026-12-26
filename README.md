@@ -207,6 +207,25 @@ FediimTheme {
 - Secrets are never in saved state and are dropped when the composition is disposed, including on an Android configuration change, by design: the password and the TOTP URI and backup codes live in composition memory; a new API key lives in `ApiKeyUiState.createdKey` (the view model's state) and `ApiKeyManagerDialog` dispatches `DismissCreatedKey` when it leaves composition. Set `FLAG_SECURE` or the platform equivalent in the host app if you need screenshot protection. Copies of the API key, TOTP URI and backup codes are marked sensitive on Android (hidden from clipboard previews on 13+) and are plain text elsewhere; the clipboard is not cleared afterwards.
 - Screenshot tests (`FdsScreenshotTest`, Roborazzi) verify 12 goldens in `better-auth-fds/screenshots/` on macOS only; re-record with `./gradlew :better-auth-fds:jvmTest -Proborazzi.test.record=true`. The Android clip entry is checked by `./gradlew :better-auth-fds:connectedAndroidDeviceTest` (needs a running emulator or device).
 
+## Consuming from Reposilite (Recommended, No Token Required)
+
+Public releases (`better-auth-core`, `better-auth-passkeys`, `better-auth-compose`) are published to **Fediim Reposilite** at `https://maven.fediim.dev/releases` with public read access (no token required):
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+  repositories {
+    maven("https://maven.fediim.dev/releases") {
+      content { includeGroup("dev.fediim.auth") }
+    }
+    google()
+    mavenCentral()
+  }
+}
+```
+
+For internal `-SNAPSHOT` builds, add the dev Reposilite repository over Tailscale (`http://ntcserver-macmini:8083/snapshots`, `isAllowInsecureProtocol = true`, or `https://reposilite.fediim.dev/snapshots` behind Cloudflare Access; dev Reposilite retains the **3 latest** versions/builds per artifact).
+
 ## Consuming from GitHub Packages
 
 ```kotlin
@@ -228,6 +247,9 @@ repositories {
 - `./gradlew check` builds and tests every target (iOS tests need macOS; browser tests need Chrome).
 - `jvmTest` (hence `check`) also runs the live contract suite against the Node better-auth server in [tests/contract-server](https://github.com/fediim-dev/better-auth-kmp/tree/main/tests/contract-server); it needs Node 22.13+ and npm on `PATH`, and the `npmCi` task installs the pinned dependencies. better-auth-passkeys' `jvmTest` runs against the same server through the shared harness in [tests/contract-harness](https://github.com/fediim-dev/better-auth-kmp/tree/main/tests/contract-harness). The harness starts Node with only `PATH`, `HOME`, the temp-dir variables, `LANG` and `SystemRoot` from the environment, plus `BETTER_AUTH_TELEMETRY=false`.
 - `./gradlew publishToMavenLocal` installs into `~/.m2` without credentials.
+- **Reposilite CI (`.github/workflows/publish-reposilite.yml`)**:
+  - **Prod (`https://maven.fediim.dev/releases`)**: Triggered on `v*` tags or `workflow_dispatch` (`target=prod`, optional comma-separated `modules` input for partial releases). Rejects `-SNAPSHOT` versions.
+  - **Dev (`https://reposilite.fediim.dev/snapshots`)**: Triggered via `workflow_dispatch` (`target=dev`, optional `modules` and `-SNAPSHOT` `version` inputs).
 - `./gradlew publishAllPublicationsToGitHubPackagesRepository` publishes; credentials from `gpr.user`/`gpr.key` or `GITHUB_ACTOR`/`GITHUB_TOKEN`.
 - Publishing to `kmp-packages` is manual: run the task above from the release commit. CI's `publish` job is still configured to run on push to `main` and on `v*` tags, but it cannot write to `kmp-packages`: it uses `GITHUB_TOKEN`, which only covers packages linked to this repository (Maven packages on GitHub Packages have repository-scoped permissions). It fails until a `write:packages` token is added as a secret and `.github/workflows/ci.yml` uses it.
 - Versions follow SemVer: two-digit pre-releases `-alphaNN`, `-betaNN`, `-rcNN` (e.g. `1.0.0-alpha01`, `1.0.0-rc02`), then the final release; no snapshot versions. `1.0.0-rc1` predates the two-digit format, so the next release candidate is `1.0.0-rc02` (Gradle and Maven order it after `rc1`; strict SemVer ordering would not). `main` carries the last published version. Release steps: set `version` in `gradle.properties` (and `VERSION` in each module) to the next pre-release or final version, publish, then tag `v<version>`.
